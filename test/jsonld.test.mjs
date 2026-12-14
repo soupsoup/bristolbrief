@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { organizationNode, websiteNode, newsArticleNode, graph, serializeJsonLd } from '../scripts/lib/jsonld.mjs';
+import { organizationNode, websiteNode, newsArticleNode, modifiedDate, graph, serializeJsonLd } from '../scripts/lib/jsonld.mjs';
+import { applyEditorial, applyOp } from '../scripts/lib/editorial.mjs';
 import { pageSignals, readiness } from '../scripts/lib/aeo.mjs';
 
 const site = 'https://bristolbrief.com/';
@@ -34,7 +35,8 @@ test('a story the site wrote has the site as author and publisher, absolute URLs
   assert.deepEqual(a.publisher, { '@id': 'https://bristolbrief.com/#organization' });
   assert.deepEqual(a.contentLocation.map((p) => p.name), ['Taunton, Massachusetts', 'Raynham, Massachusetts']);
   assert.equal(a.datePublished, '2026-09-27T18:16:00.000Z');
-  assert.equal('dateModified' in a, false, 'the site does not record modification times');
+  assert.equal(a.dateModified, '2026-09-27T18:16:00.000Z', 'never edited and no save time: modified equals published');
+  assert.equal(newsArticleNode({ site, siteName: 'x', path: '/s/', headline: 'H', datePublished: '2026-09-27T18:16:00.000Z', updatedAt: '2026-10-01T12:00:00Z' }).dateModified, '2026-10-01T12:00:00.000Z');
   assert.equal(a.isAccessibleForFree, true);
 });
 
@@ -66,4 +68,27 @@ test('the readiness check recognizes the markup this produces', () => {
   assert.equal(checks.find((c) => c.id === 'jsonld').status, 'ok');
   assert.equal(checks.find((c) => c.id === 'article').status, 'ok');
   assert.equal(readiness({ homeHtml: home, storyHtml: home }).find((c) => c.id === 'article').status, 'fail');
+});
+
+test('modifiedDate is the last edit, else the first save, and never before the published date', () => {
+  const pub = '2026-11-04T20:56:00.000Z';
+  assert.equal(modifiedDate(pub, '2026-11-05T10:00:00Z', '2026-11-04T21:00:00Z'), '2026-11-05T10:00:00.000Z');
+  assert.equal(modifiedDate(pub, undefined, '2026-11-04T21:00:00Z'), '2026-11-04T21:00:00.000Z');
+  assert.equal(modifiedDate(pub, undefined, undefined), pub);
+  assert.equal(modifiedDate(pub, '2026-11-01T00:00:00Z', undefined), pub, 'a save before the editor-set date does not go backwards');
+  assert.equal(modifiedDate(pub, 'garbage', 'also garbage'), pub);
+  assert.equal(modifiedDate('not a date', '2026-11-05T10:00:00Z'), undefined);
+});
+
+test('editing a story in the admin stamps updatedAt, and it reaches the story item', () => {
+  const t1 = new Date('2026-11-04T21:00:00Z');
+  const t2 = new Date('2026-11-06T09:30:00Z');
+  let doc = applyOp({}, { type: 'addManual', story: { title: 'A story', sections: ['news'], date: '2026-11-04T20:56:00.000Z' } }, { now: t1 });
+  const id = doc.manual[0].id;
+  assert.equal(applyEditorial([], doc, { now: t1 }).find((i) => i.id === id).updatedAt, undefined);
+  doc = applyOp(doc, { type: 'update', id, fields: { summary: 'Corrected summary' } }, { now: t2 });
+  const item = applyEditorial([], doc, { now: t2 }).find((i) => i.id === id);
+  assert.equal(item.updatedAt, t2.toISOString());
+  assert.equal(item.createdAt, t1.toISOString());
+  assert.equal(newsArticleNode({ site, siteName: 'The Bristol Brief', path: '/stories/a/', headline: item.title, datePublished: item.date, updatedAt: item.updatedAt, createdAt: item.createdAt }).dateModified, t2.toISOString());
 });

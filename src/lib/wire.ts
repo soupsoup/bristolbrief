@@ -38,6 +38,9 @@ export interface WireItem {
   featuredSlot?: 'lead' | 'second' | 'third' | 'rail';
   /** Story added by hand in the admin rather than pulled from a feed. */
   manual?: boolean;
+  /** Manual stories: when first saved and last edited in the admin. */
+  createdAt?: string;
+  updatedAt?: string;
   /** Manual stories: URL slug and body, when the story has its own page here. */
   slug?: string;
   body?: string;

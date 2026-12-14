@@ -34,14 +34,25 @@ export function websiteNode({ site, name, description }) {
   return { '@type': 'WebSite', '@id': `${o}/#website`, url: `${o}/`, name, description, inLanguage: 'en-US', publisher: { '@id': `${o}/#organization` } };
 }
 
+/** The later of datePublished and the last known save (an edit, else the first save), as an ISO string. */
+export function modifiedDate(datePublished, updatedAt, createdAt) {
+  const saved = updatedAt || createdAt;
+  const pub = Date.parse(datePublished);
+  const sv = Date.parse(saved);
+  if (Number.isNaN(pub)) return undefined;
+  if (Number.isNaN(sv) || sv < pub) return datePublished;
+  return new Date(sv).toISOString();
+}
+
 const clip = (s = '', n) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, '')}…`);
 
 /**
  * A story the site publishes itself. `towns` are display names. The author is the site unless the
- * story credits another outlet (then an Organization by that name). dateModified is left out: the
- * site does not record when a story was last changed.
+ * story credits another outlet (then an Organization by that name). dateModified is the last admin
+ * edit, else when the story was first saved, and never earlier than datePublished (the editor-set date
+ * can be later than either).
  */
-export function newsArticleNode({ site, siteName, path, headline, description, image, datePublished, sourceName, sections = [], towns = [] }) {
+export function newsArticleNode({ site, siteName, path, headline, description, image, datePublished, updatedAt, createdAt, sourceName, sections = [], towns = [] }) {
   const o = origin(site);
   const url = abs(o, path);
   const ownByline = !sourceName || sourceName === siteName;
@@ -54,6 +65,7 @@ export function newsArticleNode({ site, siteName, path, headline, description, i
     description: description ? clip(description, 300) : undefined,
     image: [abs(o, image || '/social-card.png')],
     datePublished,
+    dateModified: modifiedDate(datePublished, updatedAt, createdAt),
     author: ownByline ? { '@id': `${o}/#organization` } : { '@type': 'Organization', name: sourceName },
     publisher: { '@id': `${o}/#organization` },
     isPartOf: { '@id': `${o}/#website` },

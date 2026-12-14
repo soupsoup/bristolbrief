@@ -11,6 +11,9 @@ export const prerender = false;
 
 const story = localStories().find((s) => s.slug === Astro.params.slug) as WireItem | undefined;
 if (!story) return new Response(null, { status: 404 });
+// Show an "Updated" date only for a real edit made on a later day than the story's date.
+const editedOn = story.updatedAt && Date.parse(story.updatedAt) > Date.parse(story.date) ? story.updatedAt : null;
+const updated = editedOn && fmtDay(editedOn) !== fmtDay(story.date) ? editedOn : null;
 const more = storyItems()
   .filter((i) => i.id !== story.id && i.towns.some((t) => story.towns.includes(t)))
   .slice(0, 5);
@@ -29,6 +32,8 @@ const more = storyItems()
       description: story.summary,
       image: story.image,
       datePublished: story.date,
+      updatedAt: story.updatedAt,
+      createdAt: story.createdAt,
       sourceName: story.sourceName,
       sections: story.sections.map(sectionName),
       towns: story.towns.map(townName),
@@ -45,6 +50,7 @@ const more = storyItems()
       {story.summary && <p class="story-dek">{story.summary}</p>}
       <p class="meta byline">
         {story.sourceName} · <time datetime={story.date}>{fmtDay(story.date)}</time>
+        {updated && <> · Updated <time datetime={updated}>{fmtDay(updated)}</time></>}
       </p>
     </header>
     {story.image && (

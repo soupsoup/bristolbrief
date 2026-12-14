@@ -20,20 +20,23 @@ async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Pr
   return value;
 }
 
-export type TrafficDoc = { updated: string; source: string; days: any[] };
+export type TrafficDoc = { updated: string; source: string; days: any[]; mixedLogs?: boolean; version?: number };
 
 /** The saved daily summaries, or null when the log job has not run yet. */
 export async function loadTraffic(): Promise<TrafficDoc | null> {
   return cached('traffic', 60_000, async () => {
     try {
-      return JSON.parse(await readFile(join(analyticsDir(), 'traffic.json'), 'utf8')) as TrafficDoc;
+      const doc = JSON.parse(await readFile(join(analyticsDir(), 'traffic.json'), 'utf8')) as TrafficDoc;
+      // A file written under older counting rules (it mixed in other sites on the server) is not shown.
+      return doc.version === 2 ? doc : null;
     } catch {
       return null;
     }
   });
 }
 
-export const trafficSummary = (doc: TrafficDoc, windowDays: number) => summarize(doc.days, { windowDays, end: new Date() });
+/** Totals for the last `windowDays` complete days: the window ends yesterday so today's partial day never drags a comparison down. */
+export const trafficSummary = (doc: TrafficDoc, windowDays: number) => summarize(doc.days, { windowDays, end: new Date(Date.now() - 864e5) });
 
 export type SearchResult =
   | { status: 'unconfigured' }

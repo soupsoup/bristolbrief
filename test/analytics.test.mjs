@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { parseLine, classifyAgent, classifyReferrer, isPageView, summarizeLines, mergeDays, summarize, dailySeries } from '../scripts/lib/logstats.mjs';
+import { parseLine, classifyAgent, classifyReferrer, isPageView, isProbe, createSummarizer, summarizeLines, mergeDays, summarize, dailySeries } from '../scripts/lib/logstats.mjs';
 import { parseRobots, robotsBlocksAgent, pageSignals, readiness } from '../scripts/lib/aeo.mjs';
 import { parseServiceAccount, signJwt, windows, shapeTotals, fetchSearchConsole } from '../scripts/lib/searchconsole.mjs';
 
 const log = (o) =>
-  `${o.ip ?? '203.0.113.5'} - - [${o.time ?? '18/Nov/2026:16:27:00 +0000'}] "${o.method ?? 'GET'} ${o.path ?? '/'} HTTP/1.1" ${o.status ?? 200} ${o.bytes ?? 1234} "${o.ref ?? '-'}" "${o.ua ?? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/128 Safari/537.36'}"`;
+  `${o.ip ?? '203.0.113.5'} - - [${o.time ?? '18/Nov/2026:16:27:00 +0000'}] "${o.method ?? 'GET'} ${o.path ?? '/'} HTTP/1.1" ${o.status ?? 200} ${o.bytes ?? 1234} "${o.ref ?? '-'}" "${o.ua ?? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/128 Safari/537.36'}"${o.host ? ` "${o.host}" "${o.type ?? 'text/html; charset=utf-8'}"` : ''}`;
 
 test('parseLine reads nginx combined lines and converts the time zone offset', () => {
   const r = parseLine(log({ time: '18/Nov/2026:11:27:00 -0500', path: '/news/?x=1', ref: 'https://www.google.com/' }));
@@ -211,4 +211,47 @@ test('fetchSearchConsole survives one failing report and flags an unreachable pr
   const d = await fetchSearchConsole({ account, site: 'sc-domain:bristolbrief.com', fetchImpl: denied, now: new Date('2026-11-30T12:00:00Z') });
   assert.equal(d.reachable, false);
   assert.match(d.errors[0], /Add the service account as a user/);
+});
+
+test('parseLine reads the host and content type from the site log format and leaves them empty otherwise', () => {
+  const tagged = parseLine(log({ host: 'Bristolbrief.com:443', type: 'text/html; charset=utf-8' }));
+  assert.equal(tagged.host, 'bristolbrief.com');
+  assert.equal(tagged.contentType, 'text/html; charset=utf-8');
+  const plain = parseLine(log({}));
+  assert.equal(plain.host, '');
+  assert.equal(plain.contentType, '');
+  assert.equal(parseLine(log({ host: 'x.com', type: '-' })).contentType, '');
+});
+
+test('lines for other sites on the server are skipped, and untagged lines are flagged', () => {
+  const lines = [
+    log({ ip: '1.1.1.1', path: '/', host: 'bristolbrief.com' }),
+    log({ ip: '2.2.2.2', path: '/rest/v1/admin_story_edits?select=*', host: 'frontiernewswire.com', type: 'application/json' }),
+    log({ ip: '3.3.3.3', path: '/.netlify/functions/fred-proxy', host: 'api.example.org', type: 'application/json' }),
+    log({ ip: '4.4.4.4', path: '/news/' }), // no host field: kept, but counted as untagged
+  ];
+  const s = createSummarizer({ salt: 'x' });
+  for (const l of lines) s.add(l);
+  const days = s.finish();
+  assert.deepEqual(s.stats, { lines: 2, foreign: 2, untagged: 1 });
+  assert.equal(days[0].pageviews, 2);
+  assert.deepEqual(Object.keys(days[0].pages).sort(), ['/', '/news/']);
+});
+
+test('only text/html responses and real page paths count as page views; scanner probes are set aside', () => {
+  const v = (o) => isPageView({ method: 'GET', status: 200, path: '/', contentType: '', ...o });
+  assert.equal(v({ contentType: 'text/html; charset=utf-8' }), true);
+  assert.equal(v({ contentType: 'application/json' }), false);
+  assert.equal(v({ path: '/rest/v1/events?select=*' }), false);
+  assert.equal(v({ path: '/.netlify/functions/fred-proxy' }), false);
+  assert.equal(v({ path: '/mcp' }), false);
+  assert.equal(v({ path: '/sse' }), false);
+  assert.equal(v({ path: '/towns/taunton/', contentType: 'text/html' }), true);
+  assert.equal(v({ path: '/news/', status: 304, contentType: 'text/html' }), true);
+  assert.equal(isProbe('/wp-login.php'), true);
+  assert.equal(isProbe('/.env'), true);
+  assert.equal(isProbe('/news/'), false);
+  const days = summarizeLines([log({ path: '/mcp', status: 404, host: 'bristolbrief.com' }), log({ path: '/api/mcp', status: 404, host: 'bristolbrief.com' }), log({ path: '/missing/', status: 404, host: 'bristolbrief.com' })], { salt: 'x' });
+  assert.deepEqual(days[0].notFound, { '/missing/': 1 });
+  assert.equal(days[0].probes, 2);
 });

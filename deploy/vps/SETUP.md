@@ -115,6 +115,14 @@ The admin Analytics page shows traffic, Google search and AI answer-engine
 tracking script and no cookies. Only daily counts are saved (no IP addresses),
 in `/var/www/bristolbrief/.analytics/traffic.json`. Run once on the VPS:
 
+The server also runs other sites, and nginx's default `access.log` holds all of
+them without saying which request was for which. So Bristol Brief writes its own
+log, which `nginx-bristolbrief.conf` sets up (a `log_format` plus an `access_log`
+line in the server block). Copy that file over `/etc/nginx/sites-available/bristolbrief`
+(keep any lines certbot added), then `nginx -t && systemctl reload nginx`, and
+check that `/var/log/nginx/bristolbrief.access.log` is growing. The job ignores
+the shared `access.log`.
+
 ```sh
 # Let the site user read the nginx logs
 usermod -aG adm bristolbrief
@@ -129,8 +137,10 @@ systemctl enable --now bristolbrief-analytics.timer
 systemctl restart bristolbrief                  # picks up the new group for the web server too
 ```
 
-nginx rotates its logs daily and keeps about two weeks, so the first run shows
-only that much history; after that each day is kept for 400 days.
+The new log starts empty, so traffic history begins the day you reload nginx;
+nothing from the shared log is used. nginx rotates it daily and keeps about two
+weeks, and each day is kept for 400 days after the job summarizes it. An older
+`traffic.json` from before this log existed is ignored and replaced on the first run.
 
 **Google search (Search Console).** Optional; the page shows a checklist until it is set up.
 1. In Google Cloud, create a service account and download a JSON key. Enable the

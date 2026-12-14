@@ -10,9 +10,12 @@ const ET = 'America/New_York';
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
 
 // nginx "combined" format: ip - user [time] "METHOD path HTTP/x" status bytes "referrer" "user agent"
-const LINE = /^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) \S+ "([^"]*)" "([^"]*)"/;
+// The site's own log_format (deploy/vps/nginx-bristolbrief.conf) adds two quoted fields at the end:
+// "host" "content-type". Without them the log may hold other sites on the same server, so lines with
+// a host are filtered to this site and lines without one are flagged.
+const LINE = /^(\S+) \S+ \S+ \[([^\]]+)\] "(\S+) (\S+)[^"]*" (\d{3}) \S+ "([^"]*)" "([^"]*)"(?: "([^"]*)" "([^"]*)")?/;
 
-/** One nginx combined-format line as { ip, time, method, path, status, referrer, ua }, or null. */
+/** One nginx log line as { ip, time, method, path, status, referrer, ua, host, contentType }, or null. host and contentType are '' when the log does not record them. */
 export function parseLine(line) {
   const m = LINE.exec(line);
   if (!m) return null;
@@ -20,7 +23,18 @@ export function parseLine(line) {
   if (!t || !(t[2] in MONTHS)) return null;
   const offset = (t[7] === '-' ? -1 : 1) * (Number(t[8]) * 60 + Number(t[9]));
   const time = new Date(Date.UTC(Number(t[3]), MONTHS[t[2]], Number(t[1]), Number(t[4]), Number(t[5]), Number(t[6])) - offset * 60_000);
-  return { ip: m[1], time, method: m[3], path: m[4], status: Number(m[5]), referrer: m[6] === '-' ? '' : m[6], ua: m[7] === '-' ? '' : m[7] };
+  const clean = (v) => (v == null || v === '-' ? '' : v);
+  return {
+    ip: m[1],
+    time,
+    method: m[3],
+    path: m[4],
+    status: Number(m[5]),
+    referrer: clean(m[6]),
+    ua: clean(m[7]),
+    host: clean(m[8]).toLowerCase().replace(/:\d+$/, ''),
+    contentType: clean(m[9]).toLowerCase(),
+  };
 }
 
 /** Crawlers that fetch pages for AI products. `purpose`: train (model training), search (answer-engine index), answer (fetched live for a user's question). */
@@ -117,11 +131,20 @@ export function classifyReferrer(referrer, path = '', ownHosts = ['bristolbrief.
 const FILE_EXT = /\.[a-z0-9]{2,5}$/i;
 const NOT_PAGES = /^\/(?:_astro|_image|api|admin|uploads|_server-islands)(?:\/|$)/;
 
-/** A page view is a successful GET of a page, not an asset, API call, feed or admin screen. */
+// Scanners and MCP/API clients probing for endpoints this site does not have. Never real readers.
+const PROBES = /^\/(?:\.env|\.git|\.well-known\/(?!acme-challenge)|wp-|wordpress|xmlrpc|phpmyadmin|cgi-bin|vendor\/|mcp(?:\/|$)|api\/mcp|sse(?:\/|$)|submit-tool|rest\/v1|\.netlify|graphql|actuator|server-status|boaform|autodiscover|owa\/)/i;
+export const isProbe = (path) => PROBES.test(path.split('?')[0]);
+
+/**
+ * A page view is a successful GET of an HTML page, not an asset, API call, feed, admin screen or
+ * scanner probe. When the log records the response type, only text/html counts.
+ */
 export function isPageView(req) {
   if (req.method !== 'GET' || (req.status !== 200 && req.status !== 304)) return false;
   const path = req.path.split('?')[0];
-  return !NOT_PAGES.test(path) && !FILE_EXT.test(path);
+  if (NOT_PAGES.test(path) || FILE_EXT.test(path) || isProbe(path)) return false;
+  if (req.contentType && !/text\/html/.test(req.contentType) && req.status === 200) return false;
+  return true;
 }
 
 const cleanPath = (p) => {
@@ -153,6 +176,7 @@ const emptyDay = (date) => ({
   searchBots: {},
   notFound: {},
   errors: 0,
+  probes: 0,
 });
 
 /**
@@ -163,9 +187,17 @@ const emptyDay = (date) => ({
 export function createSummarizer({ ownHosts = ['bristolbrief.com', 'www.bristolbrief.com'], salt = String(Math.random()) } = {}) {
   const days = new Map();
   const seen = new Map();
+  // Lines kept, lines for other sites on the server (skipped), and kept lines that have no host field.
+  const stats = { lines: 0, foreign: 0, untagged: 0 };
   const add = (line) => {
     const req = parseLine(line);
     if (!req) return;
+    if (req.host && !ownHosts.includes(req.host)) {
+      stats.foreign++;
+      return;
+    }
+    stats.lines++;
+    if (!req.host) stats.untagged++;
     const date = dayKey(req.time);
     let d = days.get(date);
     if (!d) {
@@ -194,6 +226,10 @@ export function createSummarizer({ ownHosts = ['bristolbrief.com', 'www.bristolb
       return;
     }
 
+    if (isProbe(path)) {
+      d.probes++;
+      return;
+    }
     if (req.status === 404 && req.method === 'GET' && !FILE_EXT.test(path) && agent.kind === 'human') bump(d.notFound, path);
     if (!isPageView(req)) return;
     if (agent.kind === 'bot') {
@@ -227,7 +263,7 @@ export function createSummarizer({ ownHosts = ['bristolbrief.com', 'www.bristolb
     }
     return out.sort((a, b) => a.date.localeCompare(b.date));
   };
-  return { add, finish };
+  return { add, finish, stats };
 }
 
 /** Daily summaries from an array or other iterable of log lines. */

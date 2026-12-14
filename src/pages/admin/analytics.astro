@@ -42,14 +42,20 @@ const refTotal = t ? Object.values(t.refClasses as Record<string, number>).reduc
   <h2>Traffic</h2>
   {!t && (
     <div class="notice">
-      <strong>No traffic data yet.</strong> The log summary has not run on the server. See "Analytics" in <code>deploy/vps/SETUP.md</code>:
-      install the <code>bristolbrief-analytics</code> timer and make sure the site user can read <code>/var/log/nginx</code>.
+      <strong>No traffic data yet.</strong> The log summary needs a log of just this site's requests. See "Analytics" in <code>deploy/vps/SETUP.md</code>:
+      add the <code>access_log</code> lines to the nginx config, reload nginx, then run <code>systemctl start bristolbrief-analytics</code>. Numbers appear after the first visits are logged.
     </div>
   )}
   {t && (
     <>
+      {doc?.mixedLogs && (
+        <div class="notice bad">
+          <strong>These numbers may include other sites on this server.</strong> The log being read does not record which site each request was for.
+          Give Bristol Brief its own log as described under "Analytics" in <code>deploy/vps/SETUP.md</code>, then run <code>systemctl start bristolbrief-analytics</code> to rebuild.
+        </div>
+      )}
       <p class="a-muted small">
-        {t.from && <>{dayLabel(t.from)} to {dayLabel(t.to!)}</>} · {t.coverageDays} of the last {days} days have log data · updated {doc && fmtAdminDate(doc.updated)}.
+        {t.from && <>{dayLabel(t.from)} to {dayLabel(t.to!)}</>} · {t.coverageDays} of the last {days} complete days have log data (through yesterday) · updated {doc && fmtAdminDate(doc.updated)}.
         Counts are people, not crawlers: known bots, AI crawlers and uptime checks are separated out.
       </p>
       <div class="cards">

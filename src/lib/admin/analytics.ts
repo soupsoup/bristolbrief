@@ -2,7 +2,7 @@
 // (scripts/traffic-stats.mjs), Google Search Console numbers, and live answer-engine readiness checks.
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { summarize } from '../../../scripts/lib/logstats.mjs';
+import { summarize, todaySummary } from '../../../scripts/lib/logstats.mjs';
 import { fetchSearchConsole, parseServiceAccount } from '../../../scripts/lib/searchconsole.mjs';
 import { readiness } from '../../../scripts/lib/aeo.mjs';
 
@@ -36,7 +36,10 @@ export async function loadTraffic(): Promise<TrafficDoc | null> {
 }
 
 /** Totals for the last `windowDays` complete days: the window ends yesterday so today's partial day never drags a comparison down. */
-export const trafficSummary = (doc: TrafficDoc, windowDays: number) => summarize(doc.days, { windowDays, end: new Date(Date.now() - 864e5) });
+export const trafficSummary = (doc: TrafficDoc, windowDays: number) => ({
+  ...summarize(doc.days, { windowDays, end: new Date(Date.now() - 864e5) }),
+  today: todaySummary(doc.days),
+});
 
 export type SearchResult =
   | { status: 'unconfigured' }

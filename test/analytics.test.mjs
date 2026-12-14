@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { parseLine, classifyAgent, classifyReferrer, isPageView, isProbe, createSummarizer, summarizeLines, mergeDays, summarize, dailySeries } from '../scripts/lib/logstats.mjs';
+import { parseLine, classifyAgent, classifyReferrer, isPageView, isProbe, createSummarizer, summarizeLines, mergeDays, summarize, dailySeries, todaySummary } from '../scripts/lib/logstats.mjs';
 import { parseRobots, robotsBlocksAgent, pageSignals, readiness } from '../scripts/lib/aeo.mjs';
 import { parseServiceAccount, signJwt, windows, shapeTotals, fetchSearchConsole } from '../scripts/lib/searchconsole.mjs';
 
@@ -254,4 +254,15 @@ test('only text/html responses and real page paths count as page views; scanner 
   const days = summarizeLines([log({ path: '/mcp', status: 404, host: 'bristolbrief.com' }), log({ path: '/api/mcp', status: 404, host: 'bristolbrief.com' }), log({ path: '/missing/', status: 404, host: 'bristolbrief.com' })], { salt: 'x' });
   assert.deepEqual(days[0].notFound, { '/missing/': 1 });
   assert.equal(days[0].probes, 2);
+});
+
+test('todaySummary reports the partial current day, or null before anything is logged', () => {
+  const days = summarizeLines([log({ time: '14/Dec/2026:15:00:00 +0000', path: '/', host: 'bristolbrief.com' }), log({ time: '14/Dec/2026:15:05:00 +0000', ip: '9.9.9.9', path: '/news/', host: 'bristolbrief.com', ref: 'https://chatgpt.com/' })], { salt: 'x' });
+  const t = todaySummary(days, new Date('2026-12-14T18:00:00Z'));
+  assert.deepEqual(t, { date: '2026-12-14', pageviews: 2, visitors: 2, aiCrawlerHits: 0, aiReferrals: 1 });
+  assert.equal(todaySummary(days, new Date('2026-12-15T18:00:00Z')), null);
+  // With only today's data, a window that ends yesterday has no complete days yet.
+  const s = summarize(days, { windowDays: 28, end: new Date('2026-12-13T18:00:00Z') });
+  assert.equal(s.coverageDays, 0);
+  assert.equal(s.pageviews, 0);
 });

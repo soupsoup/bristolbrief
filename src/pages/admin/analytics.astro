@@ -58,6 +58,16 @@ const refTotal = t ? Object.values(t.refClasses as Record<string, number>).reduc
         {t.from && <>{dayLabel(t.from)} to {dayLabel(t.to!)}</>} · {t.coverageDays} of the last {days} complete days have log data (through yesterday) · updated {doc && fmtAdminDate(doc.updated)}.
         Counts are people, not crawlers: known bots, AI crawlers and uptime checks are separated out.
       </p>
+      {t.coverageDays === 0 && (
+        <div class="notice">
+          <strong>Collecting data.</strong> The totals below cover complete days, and none are logged yet. The first full day appears tomorrow; today so far is shown here.
+        </div>
+      )}
+      {t.today && (
+        <p class="today">
+          <strong>Today so far:</strong> {n(t.today.pageviews)} page views · {n(t.today.visitors)} visitors · {n(t.today.aiCrawlerHits)} AI crawler hits · {n(t.today.aiReferrals)} visits from AI assistants
+        </p>
+      )}
       <div class="cards">
         <div class="card"><span class="k">Page views</span><span class="v">{n(t.pageviews)}</span>{delta(t.pageviewsChange) && <span class={`d ${delta(t.pageviewsChange)!.cls}`}>{delta(t.pageviewsChange)!.text} vs. previous {days} days</span>}</div>
         <div class="card"><span class="k">Daily visitors</span><span class="v">{n(t.visitors)}</span>{delta(t.visitorsChange) && <span class={`d ${delta(t.visitorsChange)!.cls}`}>{delta(t.visitorsChange)!.text}</span>}<span class="s">Sum of each day's unique visitors</span></div>
@@ -224,6 +234,7 @@ const refTotal = t ? Object.values(t.refClasses as Record<string, number>).reduc
   .ranges a { font-size: 13px; font-weight: 700; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 4px; text-decoration: none; color: var(--ink); }
   .ranges a.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .small { font-size: 13px; }
+  .today { margin: 10px 0 0; font-size: 14px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper-2); }
   h3 { font-size: 14px; margin: 22px 0 6px; }
   .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 12px 0 14px; }
   .card { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; background: var(--paper); }

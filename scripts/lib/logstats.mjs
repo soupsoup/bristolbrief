@@ -312,6 +312,20 @@ export function dailySeries(days, n, end = new Date()) {
   return out;
 }
 
+/** The current (partial) Eastern-time day, or null when nothing has been logged yet today. */
+export function todaySummary(days, now = new Date()) {
+  const date = now.toLocaleDateString('en-CA', { timeZone: ET });
+  const d = days.find((x) => x.date === date);
+  if (!d) return null;
+  return {
+    date,
+    pageviews: d.pageviews,
+    visitors: d.visitors,
+    aiCrawlerHits: d.views.ai,
+    aiReferrals: Object.values(d.aiReferrals).reduce((a, b) => a + b, 0),
+  };
+}
+
 const change = (now, before) => (before > 0 ? Math.round(((now - before) / before) * 1000) / 10 : null);
 
 /** Everything the Analytics page shows for the last `windowDays` days, plus the window before it for comparison. */

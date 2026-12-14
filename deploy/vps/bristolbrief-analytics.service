@@ -1,0 +1,21 @@
+[Unit]
+Description=Summarize the nginx access logs into daily traffic numbers for the admin Analytics page
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=bristolbrief
+Group=bristolbrief
+# The adm group can read /var/log/nginx on Ubuntu.
+SupplementaryGroups=adm
+WorkingDirectory=/var/www/bristolbrief
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /var/www/bristolbrief/scripts/traffic-stats.mjs
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=5min
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/bristolbrief
+ReadOnlyPaths=/var/log/nginx
+PrivateTmp=true

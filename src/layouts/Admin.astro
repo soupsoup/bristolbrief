@@ -4,7 +4,7 @@ import { storeInfo } from '../lib/admin/store';
 
 interface Props {
   title: string;
-  active?: 'dashboard' | 'archive' | 'new' | 'social' | 'sources';
+  active?: 'dashboard' | 'archive' | 'new' | 'social' | 'sources' | 'analytics';
 }
 const { title, active } = Astro.props;
 const info = storeInfo();
@@ -28,6 +28,7 @@ const info = storeInfo();
           <a href="/admin/new/" aria-current={active === 'new' ? 'page' : undefined}>Add story</a>
           <a href="/admin/social/" aria-current={active === 'social' ? 'page' : undefined}>Social</a>
           <a href="/admin/sources/" aria-current={active === 'sources' ? 'page' : undefined}>Feeds</a>
+          <a href="/admin/analytics/" aria-current={active === 'analytics' ? 'page' : undefined}>Analytics</a>
           <a href="/" target="_blank" rel="noopener">View site ↗</a>
           <form method="post" action="/api/admin/logout/"><button type="submit">Sign out</button></form>
         </nav>

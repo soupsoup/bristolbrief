@@ -1,0 +1,242 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import BarChart from '../../components/admin/BarChart.astro';
+import { loadTraffic, trafficSummary, loadSearch, loadReadiness, searchSite } from '../../lib/admin/analytics';
+import { fmtAdminDate } from '../../lib/admin/data';
+
+export const prerender = false;
+
+const RANGES = [7, 28, 90];
+const asked = Number(Astro.url.searchParams.get('days'));
+const days = RANGES.includes(asked) ? asked : 28;
+
+const origin = (Astro.site ?? Astro.url).origin;
+const doc = await loadTraffic();
+const t = doc ? trafficSummary(doc, days) : null;
+const [search, checks] = await Promise.all([loadSearch(days), loadReadiness(origin)]);
+
+const n = (v: number | null | undefined) => (v == null ? '–' : v.toLocaleString('en-US'));
+const pct = (v: number | null | undefined) => (v == null ? '–' : `${v}%`);
+const delta = (v: number | null | undefined, lowerIsBetter = false) => {
+  if (v == null) return null;
+  const up = v > 0;
+  const good = lowerIsBetter ? !up : up;
+  return { text: `${up ? '▲' : v < 0 ? '▼' : '•'} ${Math.abs(v)}%`, cls: v === 0 ? 'flat' : good ? 'good' : 'bad' };
+};
+const dayLabel = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+const purpose: Record<string, string> = { train: 'Model training', search: 'Search index', answer: 'Live answer for a user' };
+const refLabel: Record<string, string> = { search: 'Search engines', ai: 'AI assistants', social: 'Social', direct: 'Direct or unknown', other: 'Other sites', internal: 'This site' };
+const pathLink = (p: string) => new URL(p, origin).href;
+const shortUrl = (u: string) => { try { const x = new URL(u); return x.pathname + x.search; } catch { return u; } };
+const refTotal = t ? Object.values(t.refClasses as Record<string, number>).reduce((a, b) => a + b, 0) : 0;
+---
+<Admin title="Analytics" active="analytics">
+  <h1>Analytics</h1>
+  <p class="a-muted">
+    Traffic from the server's own logs (no tracking script, no cookies), Google search from Search Console, and how AI answer engines use the site.
+  </p>
+  <nav class="ranges" aria-label="Date range">
+    {RANGES.map((r) => <a class={r === days ? 'on' : ''} href={`?days=${r}`}>{r} days</a>)}
+  </nav>
+
+  <h2>Traffic</h2>
+  {!t && (
+    <div class="notice">
+      <strong>No traffic data yet.</strong> The log summary has not run on the server. See "Analytics" in <code>deploy/vps/SETUP.md</code>:
+      install the <code>bristolbrief-analytics</code> timer and make sure the site user can read <code>/var/log/nginx</code>.
+    </div>
+  )}
+  {t && (
+    <>
+      <p class="a-muted small">
+        {t.from && <>{dayLabel(t.from)} to {dayLabel(t.to!)}</>} · {t.coverageDays} of the last {days} days have log data · updated {doc && fmtAdminDate(doc.updated)}.
+        Counts are people, not crawlers: known bots, AI crawlers and uptime checks are separated out.
+      </p>
+      <div class="cards">
+        <div class="card"><span class="k">Page views</span><span class="v">{n(t.pageviews)}</span>{delta(t.pageviewsChange) && <span class={`d ${delta(t.pageviewsChange)!.cls}`}>{delta(t.pageviewsChange)!.text} vs. previous {days} days</span>}</div>
+        <div class="card"><span class="k">Daily visitors</span><span class="v">{n(t.visitors)}</span>{delta(t.visitorsChange) && <span class={`d ${delta(t.visitorsChange)!.cls}`}>{delta(t.visitorsChange)!.text}</span>}<span class="s">Sum of each day's unique visitors</span></div>
+        <div class="card"><span class="k">Human share</span><span class="v">{pct(t.humanShare)}</span><span class="s">of all page fetches</span></div>
+        <div class="card"><span class="k">Server errors</span><span class="v">{n(t.errors)}</span><span class="s">5xx responses</span></div>
+      </div>
+      <BarChart points={t.series.map((s: any) => ({ label: dayLabel(s.date), value: s.pageviews, missing: !s.has }))} unit="page views" />
+
+      <div class="two">
+        <div>
+          <h3>Top pages</h3>
+          <table><thead><tr><th>Page</th><th class="num">Views</th></tr></thead><tbody>
+            {t.topPages.map(([p, c]: [string, number]) => <tr><td><a href={pathLink(p)} target="_blank" rel="noopener">{p}</a></td><td class="num">{n(c)}</td></tr>)}
+            {t.topPages.length === 0 && <tr><td colspan="2" class="a-muted">No page views in this range.</td></tr>}
+          </tbody></table>
+        </div>
+        <div>
+          <h3>Where visitors come from</h3>
+          <table><thead><tr><th>Source type</th><th class="num">Views</th><th class="num">Share</th></tr></thead><tbody>
+            {Object.entries(t.refClasses as Record<string, number>).filter(([k, c]) => k !== 'internal' && c > 0).sort((a, b) => b[1] - a[1]).map(([k, c]) => <tr><td>{refLabel[k] ?? k}</td><td class="num">{n(c)}</td><td class="num">{refTotal ? Math.round((c / refTotal) * 100) : 0}%</td></tr>)}
+          </tbody></table>
+          <h3>Top referring sites</h3>
+          <table><tbody>
+            {t.topReferrers.map(([r, c]: [string, number]) => <tr><td>{r}</td><td class="num">{n(c)}</td></tr>)}
+            {t.topReferrers.length === 0 && <tr><td class="a-muted">None yet.</td></tr>}
+          </tbody></table>
+        </div>
+      </div>
+
+      {t.notFound.length > 0 && (
+        <>
+          <h3>Pages visitors could not find (404)</h3>
+          <table><thead><tr><th>URL</th><th class="num">Hits</th></tr></thead><tbody>
+            {t.notFound.map(([p, c]: [string, number]) => <tr><td><code>{p}</code></td><td class="num">{n(c)}</td></tr>)}
+          </tbody></table>
+        </>
+      )}
+    </>
+  )}
+
+  <h2>Google search</h2>
+  {search.status === 'unconfigured' && (
+    <div class="notice">
+      <strong>Search Console is not connected.</strong>
+      <ol>
+        <li>In Google Cloud, create a service account and download a JSON key (no roles needed).</li>
+        <li>In <a href="https://search.google.com/search-console" target="_blank" rel="noopener">Search Console</a>, open <em>Settings, Users and permissions</em> for bristolbrief.com and add the service account's email with <em>Restricted</em> access.</li>
+        <li>Enable the <em>Google Search Console API</em> for that Google Cloud project.</li>
+        <li>On the server, add <code>GOOGLE_SERVICE_ACCOUNT_JSON</code> to <code>/etc/bristolbrief.env</code> (the key's JSON on one line, or base64 of it). If the property is a URL prefix, also set <code>SEARCH_CONSOLE_SITE=https://bristolbrief.com/</code>. Then <code>systemctl restart bristolbrief</code>.</li>
+      </ol>
+    </div>
+  )}
+  {search.status === 'error' && <div class="notice bad"><strong>Search Console error.</strong> {search.error}</div>}
+  {search.status === 'ok' && (() => {
+    const g = search.data;
+    return (
+      <>
+        <p class="a-muted small">
+          {dayLabel(g.range.startDate)} to {dayLabel(g.range.endDate)} for <code>{g.site}</code>. Google reports about two days behind, so the newest days are not in yet.
+        </p>
+        {!g.reachable && <div class="notice bad"><strong>This property is not readable.</strong> {g.errors.join(' ')}</div>}
+        {g.reachable && (
+          <>
+            <div class="cards">
+              <div class="card"><span class="k">Clicks</span><span class="v">{n(g.web.clicks)}</span>{delta(g.web.clicksChange) && <span class={`d ${delta(g.web.clicksChange)!.cls}`}>{delta(g.web.clicksChange)!.text}</span>}</div>
+              <div class="card"><span class="k">Impressions</span><span class="v">{n(g.web.impressions)}</span>{delta(g.web.impressionsChange) && <span class={`d ${delta(g.web.impressionsChange)!.cls}`}>{delta(g.web.impressionsChange)!.text}</span>}</div>
+              <div class="card"><span class="k">Click-through rate</span><span class="v">{g.web.ctr}%</span></div>
+              <div class="card"><span class="k">Average position</span><span class="v">{g.web.position ?? '–'}</span>{g.web.positionChange != null && <span class={`d ${g.web.positionChange <= 0 ? 'good' : 'bad'}`}>{g.web.positionChange <= 0 ? '▲' : '▼'} {Math.abs(g.web.positionChange)} places</span>}</div>
+              {g.discover && <div class="card"><span class="k">Google Discover clicks</span><span class="v">{n(g.discover.clicks)}</span><span class="s">{n(g.discover.impressions)} impressions</span></div>}
+              {g.googleNews && <div class="card"><span class="k">Google News clicks</span><span class="v">{n(g.googleNews.clicks)}</span><span class="s">{n(g.googleNews.impressions)} impressions</span></div>}
+            </div>
+            <BarChart points={g.web.series.map((s: any) => ({ label: dayLabel(s.date), value: s.clicks }))} unit="clicks" />
+            <div class="two">
+              <div>
+                <h3>Top queries</h3>
+                <table><thead><tr><th>Query</th><th class="num">Clicks</th><th class="num">Impr.</th><th class="num">Pos.</th></tr></thead><tbody>
+                  {g.queries.map((r: any) => <tr><td>{r.key}</td><td class="num">{n(r.clicks)}</td><td class="num">{n(r.impressions)}</td><td class="num">{r.position}</td></tr>)}
+                  {g.queries.length === 0 && <tr><td colspan="4" class="a-muted">No queries reported.</td></tr>}
+                </tbody></table>
+              </div>
+              <div>
+                <h3>Top pages in search</h3>
+                <table><thead><tr><th>Page</th><th class="num">Clicks</th><th class="num">Impr.</th><th class="num">Pos.</th></tr></thead><tbody>
+                  {g.pages.map((r: any) => <tr><td><a href={r.key} target="_blank" rel="noopener">{shortUrl(r.key)}</a></td><td class="num">{n(r.clicks)}</td><td class="num">{n(r.impressions)}</td><td class="num">{r.position}</td></tr>)}
+                  {g.pages.length === 0 && <tr><td colspan="4" class="a-muted">No pages reported.</td></tr>}
+                </tbody></table>
+                {g.devices.length > 0 && (
+                  <>
+                    <h3>Devices</h3>
+                    <table><tbody>{g.devices.map((r: any) => <tr><td>{r.key[0] + r.key.slice(1).toLowerCase()}</td><td class="num">{n(r.clicks)} clicks</td><td class="num">{n(r.impressions)} impr.</td></tr>)}</tbody></table>
+                  </>
+                )}
+              </div>
+            </div>
+            {g.errors.length > 0 && <p class="a-muted small">Some reports were not available: {g.errors.join(' · ')}</p>}
+          </>
+        )}
+      </>
+    );
+  })()}
+
+  <h2>AI answer engines (AEO)</h2>
+  <p class="a-muted small">
+    AEO is whether ChatGPT, Perplexity, Claude, Gemini and Google's AI answers can read the site and send readers back. Crawler hits come from the server logs;
+    a visit counts as an AI referral when the reader arrived from an AI assistant or a link it tagged with <code>utm_source=chatgpt.com</code>.
+  </p>
+  {t && (
+    <>
+      <div class="cards">
+        <div class="card"><span class="k">AI crawler hits</span><span class="v">{n(t.ai.crawlerHits)}</span>{delta(t.ai.crawlerHitsChange) && <span class={`d ${delta(t.ai.crawlerHitsChange)!.cls}`}>{delta(t.ai.crawlerHitsChange)!.text}</span>}<span class="s">{t.ai.crawlers.length} bots seen</span></div>
+        <div class="card"><span class="k">Visits from AI assistants</span><span class="v">{n(t.ai.referralTotal)}</span>{delta(t.ai.referralChange) && <span class={`d ${delta(t.ai.referralChange)!.cls}`}>{delta(t.ai.referralChange)!.text}</span>}<span class="s">{pct(t.ai.referralShare)} of page views</span></div>
+        <div class="card"><span class="k">Search-engine crawls</span><span class="v">{n(t.botViews.search)}</span><span class="s">{t.searchBots.map(([b, c]: [string, number]) => `${b} ${n(c)}`).join(' · ') || 'none seen'}</span></div>
+      </div>
+      <BarChart points={t.series.map((s: any) => ({ label: dayLabel(s.date), value: s.ai + s.aiReferrals, missing: !s.has }))} unit="AI crawler hits and referrals" height={80} />
+
+      <div class="two">
+        <div>
+          <h3>AI crawlers</h3>
+          <table><thead><tr><th>Bot</th><th>Purpose</th><th class="num">Hits</th><th class="num">Pages</th><th class="num">Errors</th></tr></thead><tbody>
+            {t.ai.crawlers.map((c: any) => (
+              <tr title={`Last seen ${c.lastSeen}. Most fetched: ${c.topPath}`}>
+                <td><strong>{c.name}</strong><span class="a-muted"> {c.operator}</span></td>
+                <td>{purpose[c.purpose]}</td>
+                <td class="num">{n(c.hits)}</td>
+                <td class="num">{n(c.distinctPages)}</td>
+                <td class={`num ${c.errors ? 'bad-text' : ''}`}>{n(c.errors)}</td>
+              </tr>
+            ))}
+            {t.ai.crawlers.length === 0 && <tr><td colspan="5" class="a-muted">No AI crawlers in this range. If this stays empty, check robots.txt and the readiness list below.</td></tr>}
+          </tbody></table>
+          <p class="a-muted small">"Live answer" bots fetch a page because a person asked an assistant about it, so those hits are the closest sign of being cited. Errors are 4xx and 5xx responses the bot got.</p>
+        </div>
+        <div>
+          <h3>Visits from AI assistants</h3>
+          <table><thead><tr><th>Assistant</th><th class="num">Visits</th></tr></thead><tbody>
+            {t.ai.referrals.map(([name, c]: [string, number]) => <tr><td>{name}</td><td class="num">{n(c)}</td></tr>)}
+            {t.ai.referrals.length === 0 && <tr><td colspan="2" class="a-muted">None in this range.</td></tr>}
+          </tbody></table>
+          {t.ai.referralPages.length > 0 && (
+            <>
+              <h3>Pages AI assistants send readers to</h3>
+              <table><tbody>
+                {t.ai.referralPages.map(([p, c]: [string, number]) => <tr><td><a href={pathLink(p)} target="_blank" rel="noopener">{p}</a></td><td class="num">{n(c)}</td></tr>)}
+              </tbody></table>
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  )}
+  {!t && <p class="a-muted">Crawler and referral numbers appear once the log summary has run.</p>}
+
+  <h3>Answer-engine readiness</h3>
+  <p class="a-muted small">Live checks of the public site, refreshed hourly.</p>
+  <ul class="checks">
+    {checks.map((c) => (
+      <li class={c.status}><span class="mark" aria-label={c.status}>{c.status === 'ok' ? '✓' : c.status === 'warn' ? '!' : '✕'}</span><span><strong>{c.label}.</strong> {c.detail}</span></li>
+    ))}
+  </ul>
+</Admin>
+
+<style>
+  .ranges { display: flex; gap: 8px; margin: 12px 0 0; }
+  .ranges a { font-size: 13px; font-weight: 700; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 4px; text-decoration: none; color: var(--ink); }
+  .ranges a.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .small { font-size: 13px; }
+  h3 { font-size: 14px; margin: 22px 0 6px; }
+  .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 12px 0 14px; }
+  .card { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; background: var(--paper); }
+  .k { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); font-weight: 700; }
+  .v { font-family: var(--serif-display); font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .s { font-size: 12px; color: var(--ink-2); }
+  .d { font-size: 12px; font-weight: 700; }
+  .d.good { color: #1a7f37; } .d.bad { color: var(--accent); } .d.flat { color: var(--ink-2); }
+  .two { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); padding: 6px 8px; border-bottom: 2px solid var(--ink); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bad-text { color: var(--accent); font-weight: 700; }
+  .notice { border: 1px solid var(--rule); border-left: 4px solid var(--navy); background: var(--paper-2); padding: 10px 14px; border-radius: 4px; margin: 10px 0; font-size: 14px; }
+  .notice.bad { border-left-color: var(--accent); }
+  .notice ol { margin: 6px 0 0 18px; padding: 0; }
+  .checks { list-style: none; margin: 8px 0 0; padding: 0; }
+  .checks li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+  .mark { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; flex: none; color: #fff; }
+  .ok .mark { background: #1a7f37; } .warn .mark { background: #b7791f; } .fail .mark { background: var(--accent); }
+</style>

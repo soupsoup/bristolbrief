@@ -108,6 +108,40 @@ the line.
    the point of the move. Keep the project for a week as a fallback (point
    DNS back to undo), then delete it.
 
+## Analytics (admin > Analytics)
+
+The admin Analytics page shows traffic, Google search and AI answer-engine
+(AEO) numbers. Traffic and AEO come from the nginx access logs, so there is no
+tracking script and no cookies. Only daily counts are saved (no IP addresses),
+in `/var/www/bristolbrief/.analytics/traffic.json`. Run once on the VPS:
+
+```sh
+# Let the site user read the nginx logs
+usermod -aG adm bristolbrief
+
+# Hourly log summary
+cp /var/www/bristolbrief/deploy/vps/bristolbrief-analytics.service \
+   /var/www/bristolbrief/deploy/vps/bristolbrief-analytics.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl start bristolbrief-analytics          # first run, covers the logs nginx still has
+journalctl -u bristolbrief-analytics -n 5 --no-pager   # expect "N log files, N days parsed"
+systemctl enable --now bristolbrief-analytics.timer
+systemctl restart bristolbrief                  # picks up the new group for the web server too
+```
+
+nginx rotates its logs daily and keeps about two weeks, so the first run shows
+only that much history; after that each day is kept for 400 days.
+
+**Google search (Search Console).** Optional; the page shows a checklist until it is set up.
+1. In Google Cloud, create a service account and download a JSON key. Enable the
+   *Google Search Console API* for that project.
+2. In Search Console, open *Settings, Users and permissions* for bristolbrief.com
+   and add the service account's email with *Restricted* access.
+3. Put the key in `/etc/bristolbrief.env` as `GOOGLE_SERVICE_ACCOUNT_JSON=<the JSON on one line>`.
+   If the property is a URL prefix instead of a domain property, also set
+   `SEARCH_CONSOLE_SITE=https://bristolbrief.com/`.
+4. `systemctl restart bristolbrief`.
+
 ## Day to day
 
 | Task | Command |

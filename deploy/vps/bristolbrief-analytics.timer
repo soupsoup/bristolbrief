@@ -1,0 +1,10 @@
+[Unit]
+Description=Update the Bristol Brief traffic numbers every hour
+
+[Timer]
+OnBootSec=3min
+OnCalendar=*:12
+Persistent=true
+
+[Install]
+WantedBy=timers.target

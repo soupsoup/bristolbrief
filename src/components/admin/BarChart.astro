@@ -1,0 +1,38 @@
+---
+// A plain SVG bar chart for the admin Analytics page. No chart library, no script.
+interface Props {
+  points: { label: string; value: number; missing?: boolean }[];
+  unit?: string;
+  height?: number;
+}
+const { points, unit = '', height = 120 } = Astro.props;
+const width = 600;
+const max = Math.max(1, ...points.map((p) => p.value));
+const gap = points.length > 45 ? 1 : 2;
+const bar = (width - gap * (points.length - 1)) / Math.max(1, points.length);
+const first = points[0]?.label ?? '';
+const last = points.at(-1)?.label ?? '';
+---
+<figure class="chart">
+  <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Bar chart, ${points.length} days, highest ${max.toLocaleString('en-US')} ${unit}`} preserveAspectRatio="none">
+    {points.map((p, i) => {
+      const h = p.value ? Math.max(2, (p.value / max) * (height - 4)) : 0;
+      return (
+        <rect x={i * (bar + gap)} y={height - h} width={bar} height={h} class={p.missing ? 'miss' : undefined}>
+          <title>{`${p.label}: ${p.missing ? 'no data' : p.value.toLocaleString('en-US') + (unit ? ' ' + unit : '')}`}</title>
+        </rect>
+      );
+    })}
+  </svg>
+  <figcaption><span>{first}</span><span>peak {max.toLocaleString('en-US')}</span><span>{last}</span></figcaption>
+</figure>
+
+<style>
+  .chart { margin: 0; }
+  svg { width: 100%; height: 120px; display: block; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 4px; }
+  rect { fill: var(--navy); }
+  rect.miss { fill: var(--rule); }
+  rect:hover { fill: var(--accent); }
+  figcaption { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  @media (prefers-color-scheme: dark) { rect { fill: #8fb2e6; } }
+</style>

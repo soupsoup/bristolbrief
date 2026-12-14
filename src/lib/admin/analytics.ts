@@ -72,19 +72,21 @@ async function get(url: URL, asText = true) {
 }
 
 /** Live answer-engine readiness checks against the public site, cached for an hour. */
-export async function loadReadiness(origin: string) {
-  return cached(`aeo:${origin}`, 60 * 60_000, async () => {
-    const [robots, sitemap, llms, home] = await Promise.all([
+export async function loadReadiness(origin: string, storyPath?: string) {
+  return cached(`aeo:${origin}:${storyPath ?? ''}`, 60 * 60_000, async () => {
+    const [robots, sitemap, llms, home, story] = await Promise.all([
       get(new URL('/robots.txt', origin)),
       get(new URL('/sitemap.xml', origin), false),
       get(new URL('/llms.txt', origin), false),
       get(new URL('/', origin)),
+      storyPath ? get(new URL(storyPath, origin)) : Promise.resolve({ ok: false, text: null as string | null }),
     ]);
     return readiness({
       robots: robots.ok ? robots.text : null,
       sitemapOk: sitemap.text === null ? null : sitemap.ok,
       llmsOk: llms.ok,
       homeHtml: home.ok ? home.text : null,
+      storyHtml: story.ok ? story.text : null,
     });
   });
 }

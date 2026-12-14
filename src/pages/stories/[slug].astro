@@ -4,7 +4,8 @@ import NewsletterSignup from '../../components/NewsletterSignup.astro';
 import WireList from '../../components/WireList.astro';
 import { localStories, storyItems, fmtDay, type WireItem } from '../../lib/wire';
 import { renderBody } from '../../lib/body';
-import { sectionName, townName } from '../../site.config';
+import { SITE, sectionName, townName } from '../../site.config';
+import { newsArticleNode } from '../../../scripts/lib/jsonld.mjs';
 
 export const prerender = false;
 
@@ -14,7 +15,26 @@ const more = storyItems()
   .filter((i) => i.id !== story.id && i.towns.some((t) => story.towns.includes(t)))
   .slice(0, 5);
 ---
-<Base title={story.title} description={story.summary || story.title} image={story.image} type="article">
+<Base
+  title={story.title}
+  description={story.summary || story.title}
+  image={story.image}
+  type="article"
+  jsonLd={[
+    newsArticleNode({
+      site: (Astro.site ?? new URL('https://bristolbrief.com')).href,
+      siteName: SITE.name,
+      path: Astro.url.pathname,
+      headline: story.title,
+      description: story.summary,
+      image: story.image,
+      datePublished: story.date,
+      sourceName: story.sourceName,
+      sections: story.sections.map(sectionName),
+      towns: story.towns.map(townName),
+    }),
+  ]}
+>
   <article class="wrap story">
     <header class="story-head">
       <div class="story-kicker">

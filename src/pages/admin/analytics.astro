@@ -3,6 +3,7 @@ import Admin from '../../layouts/Admin.astro';
 import BarChart from '../../components/admin/BarChart.astro';
 import { loadTraffic, trafficSummary, loadSearch, loadReadiness, searchSite } from '../../lib/admin/analytics';
 import { fmtAdminDate } from '../../lib/admin/data';
+import { localStories } from '../../lib/wire';
 
 export const prerender = false;
 
@@ -13,7 +14,8 @@ const days = RANGES.includes(asked) ? asked : 28;
 const origin = (Astro.site ?? Astro.url).origin;
 const doc = await loadTraffic();
 const t = doc ? trafficSummary(doc, days) : null;
-const [search, checks] = await Promise.all([loadSearch(days), loadReadiness(origin)]);
+const sample = localStories()[0];
+const [search, checks] = await Promise.all([loadSearch(days), loadReadiness(origin, sample?.slug ? `/stories/${sample.slug}/` : undefined)]);
 
 const n = (v: number | null | undefined) => (v == null ? '–' : v.toLocaleString('en-US'));
 const pct = (v: number | null | undefined) => (v == null ? '–' : `${v}%`);

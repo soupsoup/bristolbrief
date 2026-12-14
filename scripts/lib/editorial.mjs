@@ -428,6 +428,9 @@ function manualToItem(m) {
     slug: m.slug,
     body: m.body,
     external: Boolean(m.link),
+    // When the story was saved and last edited in the admin (the editor sets `date`, which can differ).
+    createdAt: m.createdAt,
+    updatedAt: m.updatedAt,
   };
 }
 

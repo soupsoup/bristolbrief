@@ -72,7 +72,7 @@ Pages are re-rendered at least hourly, so expired picks give way to fresh news w
 
 ## Structured data (JSON-LD)
 
-Every page carries a `NewsMediaOrganization` (the publisher: name, logo `public/logo-512.png`, area served, editorial contact) and a `WebSite` node, built in `scripts/lib/jsonld.mjs` and printed by `src/layouts/Base.astro`. Stories written in the admin (`/stories/<slug>/`) add a `NewsArticle` with headline, publish date, image, section, towns and publisher. Nothing is guessed: there are no social profiles or founding date in the markup, no `dateModified` (the site does not record one), and a story credited to another outlet names that outlet as its author. The admin Analytics page checks the live home and a sample story page for this markup. To check it by hand, paste a page URL into Google's Rich Results Test or the Schema Markup Validator.
+Every page carries a `NewsMediaOrganization` (the publisher: name, logo `public/logo-512.png`, area served, editorial contact) and a `WebSite` node, built in `scripts/lib/jsonld.mjs` and printed by `src/layouts/Base.astro`. Stories written in the admin (`/stories/<slug>/`) add a `NewsArticle` with headline, publish date, image, section, towns and publisher. Nothing is guessed: there are no social profiles or founding date in the markup, `dateModified` is the last admin edit (or, for a story never edited, when it was first saved, and never earlier than the published date), and a story credited to another outlet names that outlet as its author. The admin Analytics page checks the live home and a sample story page for this markup. To check it by hand, paste a page URL into Google's Rich Results Test or the Schema Markup Validator.
 
 ## Deploying on the VPS
 

@@ -1,8 +1,12 @@
 import type { APIRoute } from 'astro';
 import { SECTIONS, TOWNS, SITE } from '../site.config';
-import { localStories, loadData } from '../lib/wire';
+import { localStories, loadData, sources } from '../lib/wire';
 
 export const prerender = false;
+
+// Counted the same way /sources/ counts it (src/pages/sources.astro), so the
+// number here can't drift from the page this file points at.
+const FEEDS = sources.filter((s) => s.enabled).length;
 
 // A plain-text guide to the site for AI tools, in the llms.txt convention
 // (llmstxt.org): a title, a one-line summary, then sections of annotated links.
@@ -24,7 +28,7 @@ const PAGES: [path: string, name: string, about: string][] = [
   ['/taunton-river/', 'Taunton River flood tracker', 'Live river stage, the NWS flood forecast, and which Bristol County roads and neighborhoods flood at each level.'],
   ['/videos/', 'Videos', 'Video from the TV newsrooms that cover Bristol County, from the last 24 hours.'],
   ['/social/', 'On social', 'Posts from around the county, picked by editors.'],
-  ['/sources/', 'Our sources', "Every newsroom, town hall and agency feed the headlines come from, and when each was last checked."],
+  ['/sources/', 'Our sources', `All ${FEEDS} newsroom, town hall and agency feeds the headlines come from — daily papers, nonprofit newsrooms, radio stations, police departments and town websites — and when each was last checked.`],
   ['/about/', 'About', 'What this site is, who runs it and how it is put together.'],
   ['/tips/', 'Send a tip', 'Form for telling the newsroom what to cover.'],
   ['/subscribe/', 'Subscribe', 'Free weekly email newsletter.'],

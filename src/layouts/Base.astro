@@ -4,6 +4,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import SignupSlideIn from '../components/SignupSlideIn.astro';
 import AlertBanner from '../components/AlertBanner.astro';
+import YearInBristolBanner from '../components/YearInBristolBanner.astro';
 import { SITE } from '../site.config';
 import { organizationNode, websiteNode, graph, serializeJsonLd } from '../../scripts/lib/jsonld.mjs';
 
@@ -87,6 +88,7 @@ const structuredData = graph(
   </head>
   <body>
     <a class="visually-hidden" href="#main">Skip to content</a>
+    <YearInBristolBanner />
     <Header />
     <AlertBanner />
     <main id="main">

@@ -1,0 +1,125 @@
+---
+import Base from '../layouts/Base.astro';
+import NewsletterSignup from '../components/NewsletterSignup.astro';
+
+// Selected, source-linked developments, not a ranking by traffic or importance.
+// Event dates are used where known; otherwise the date is the report date.
+const months = [
+  { name: 'January', slug: 'january', stories: [
+    { date: 'Jan. 20', title: 'A change ahead for the district attorney’s office', text: 'Bristol County District Attorney Thomas Quinn III said he would not seek a fourth term, setting up an open race for the office in November.', source: 'WBUR / Ocean State Media', url: 'https://www.wbur.org/news/2026/01/21/bristol-county-district-attorney-thomas-quinn-wont-seek-reelection' },
+    { date: 'Jan. 25–26', title: 'A foot of snow in New Bedford', text: 'A winter storm left New Bedford with 12 inches of snow. The city towed 466 vehicles during its emergency parking ban.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/new-bedford-weathers-mammoth-snowfall/' },
+  ] },
+  { name: 'February', slug: 'february', stories: [
+    { date: 'Feb. 8', title: 'Fatal police shooting in Fall River', text: 'A man died and two officers were wounded in a Linden Street shooting. Police said the man fired at officers before they returned fire.', source: 'WJAR', url: 'https://turnto10.com/news/local/man-shot-and-killed-after-firing-at-2-officers-in-fall-river-feb-8-2026' },
+    { date: 'Feb. 23', title: 'Blizzard closes roads across the county', text: 'Massachusetts imposed a travel ban in Bristol County as a blizzard brought nearly two feet of snow to New Bedford. Mayor Jon Mitchell requested National Guard help with snow removal.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/new-bedford-slammed-with-nearly-2-feet-of-snow/' },
+  ] },
+  { name: 'March', slug: 'march', stories: [
+    { date: 'Mar. 24', title: 'South Coast Rail, one year in', text: 'The Fall River/New Bedford Line had added an average of 2,000 daily trips since the extension opened, The New Bedford Light found, while the project’s wider economic effects remained uncertain.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/one-year-later-is-south-coast-rail-delivering-on-its-promises/' },
+    { date: 'Mar. 24', title: 'Fall River council seeks police-warrant inquiry', text: 'City councilors voted to request an investigation into a police warrant used to identify a critic on Facebook.', source: 'The Herald News', url: 'https://www.heraldnews.com/story/news/2026/03/26/fall-river-ma-city-council-calls-for-investigation-of-police-department-facebook-warrant/89319221007/' },
+  ] },
+  { name: 'April', slug: 'april', stories: [
+    { date: 'Apr. 14', title: 'Fall River weighs a larger city budget', text: 'Officials outlined a proposed fiscal 2027 budget of $477 million to $479 million. The figure was a proposal, not an adopted budget.', source: 'The Herald News', url: 'https://www.heraldnews.com/story/news/2026/04/20/fall-river-ma-fiscal-2027-operating-budget-will-combat-rising-costs-loan-debt/89647797007/' },
+    { date: 'Apr. 24', title: 'Workers injured at highway interchange project', text: 'Two workers were hospitalized after rebar cages collapsed at the I-195/Route 18 interchange in New Bedford. Accounts differed on the severity of their injuries.', source: 'WJAR', url: 'https://turnto10.com/news/local/construction-workers-injured-rebar-cage-collapse-jobsite-new-bedford-massachusetts-state-police-route-18-coggeshall-street-april-24-2026' },
+  ] },
+  { name: 'May', slug: 'may', stories: [
+    { date: 'May 6', title: 'Fall River audit flags a discrepancy', text: 'Auditors found $218,000 that could not be reconciled from the city’s cash or investment balances and pointed to finance-department turnover as a risk.', source: 'The Herald News', url: 'https://www.heraldnews.com/story/news/2026/05/06/fall-river-audit-finds-218000-discrepancy-flags-financial-risks/89950008007/' },
+    { date: 'May 13', title: 'New Bedford faces a difficult budget', text: 'Mayor Jon Mitchell proposed property-tax increases and eliminating 94 positions amid a projected $32 million deficit. His plan also called for closing Fire Station 9.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/new-bedford-mayors-budget-address-calls-for-higher-taxes-layoffs-service-cuts/' },
+  ] },
+  { name: 'June', slug: 'june', stories: [
+    { date: 'June 10–11', title: 'Two killed in Fall River', text: 'Two men were killed on Aetna Street. A suspect was arraigned on murder charges the next day and held without bail; the charges are allegations, not convictions.', source: 'The Herald News', url: 'https://www.heraldnews.com/story/news/2026/06/11/fall-river-ma-murder-arraignment-fatal-pitchfork-attack-aetna-street/90506473007/' },
+    { date: 'June 22', title: 'Council cuts the mayor’s New Bedford budget', text: 'Councilors approved about $1.7 million in reductions to the proposed general-fund budget and pressed to keep Fire Station 9 open. The vote alone did not guarantee the station would remain open.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/new-bedford-city-council-slices-1-7-million-from-mayors-budget/' },
+  ] },
+  { name: 'July', slug: 'july', stories: [
+    { date: 'Reported July 22', title: 'A new plan for Taunton’s Whittenton Mills', text: 'A developer received $3.8 million in state funding toward a proposed 390-apartment redevelopment of the long-vacant mill property.', source: 'The Taunton Daily Gazette', url: 'https://tauntongazette.com/story/news/local/2026/07/22/taunton-whittenton-mills-redevelopment-390-unit-apartments-state-funding-massachusetts/90960975007' },
+    { date: 'July 28', title: 'New Bedford residents challenge camera surveillance', text: 'More than 100 people gathered to raise privacy concerns about the city’s Flock license-plate readers and demand their removal.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/residents-demand-city-police-department-cancel-flock-contract/' },
+  ] },
+  { name: 'August', slug: 'august', stories: [
+    { date: 'Aug. 11', title: 'New Bedford suspends license-plate readers', text: 'Police Chief Jason Thody temporarily suspended use of the Flock system pending a review after an officer was accused of using it to follow a former romantic partner. The alleged misuse was under investigation.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/new-bedford-police-officer-accused-of-using-flock-cameras-to-track-and-follow-ex-romantic-partner/' },
+    { date: 'Aug. 26', title: 'Forty years of the Great Feast', text: 'Fall River’s Great Feast of the Holy Ghost of New England began its 40th-anniversary celebration at Kennedy Park, opening five days of Azorean traditions and community gatherings.', source: 'O Jornal / The Herald News', url: 'https://www.heraldnews.com/story/news/local/ojornal/2026/08/26/fall-river-ma-great-feast-of-the-holy-ghost-of-new-england-2026-40th-anniversary-events/91168678007/' },
+  ] },
+  { name: 'September', slug: 'september', stories: [
+    { date: 'Sept. 21', title: 'Immigration operation in New Bedford', text: 'The New Bedford Light documented at least eight arrests during an ICE operation centered on the city, including arrests near waterfront fish houses.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/major-ice-operation-in-new-bedford-at-least-eight-arrested/' },
+    { date: 'Sept. 30', title: 'Clergy-abuse investigation released', text: 'The Massachusetts attorney general released a report on abuse in the Fall River, Springfield and Worcester dioceses. Its findings and totals covered all three dioceses, not Fall River alone.', source: 'Massachusetts Attorney General', url: 'https://www.mass.gov/news/ag-campbell-releases-report-on-child-sexual-abuse-in-fall-river-springfield-and-worcester-dioceses' },
+  ] },
+  { name: 'October', slug: 'october', stories: [
+    { date: 'Oct. 22', title: 'Two officers fired over Flock misuse', text: 'New Bedford dismissed two police officers after internal investigations found they had used license-plate readers to track current or former romantic partners.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/mayor-fires-two-officers-who-used-flock-to-track-romantic-partners/' },
+    { date: 'Oct. 29', title: 'Vineyard Wind reaches full operation', text: 'The offshore wind project linked to New Bedford’s port became fully operational, according to a project spokesperson who confirmed the milestone in November.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/despite-headwinds-vineyard-wind-revolution-wind-come-fully-online/' },
+  ] },
+  { name: 'November', slug: 'november', stories: [
+    { date: 'Nov. 3', title: 'Bristol County elects a new district attorney', text: 'Chris Markey defeated Seth Aitken in the election to succeed Thomas Quinn III, according to results reported by The New Bedford Light.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/chris-markey-announces-win-in-bristol-county-da-race-absent-aitken-concession/' },
+    { date: 'Nov. 24', title: 'Council overrides camera-ban veto', text: 'New Bedford’s City Council voted 8–3 to override the mayor’s veto and continue a temporary ban on automated license-plate readers.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/city-council-overrides-mayors-veto-on-flock-ordinance/' },
+  ] },
+  { name: 'December', slug: 'december', stories: [
+    { date: 'Dec. 10', title: 'New Bedford moves up pension deadline', text: 'The Retirement Board voted to aim for full funding by 2034, rejecting the city’s proposal to extend the schedule to 2036.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/new-bedford-retirement-board-approves-2034-pension-funding-schedule/' },
+    { date: 'Dec. 17', title: 'Charges in the Gabriel House fire', text: 'Prosecutors indicted the owners of Fall River’s Gabriel House on involuntary-manslaughter and caretaker-neglect charges stemming from the deadly 2025 fire. The charges are allegations, not convictions.', source: 'The New Bedford Light', url: 'https://newbedfordlight.org/gabriel-house-owners-indicted-on-involuntary-manslaughter-caretaker-neglect-charges-in-2025-fire/' },
+  ] },
+] as const;
+---
+<Base title="Year in Bristol 2026: the stories that shaped the county" description="A source-linked, month-by-month timeline of selected Bristol County news in 2026, through December 20." type="article">
+  <article class="year wrap">
+    <header class="year-hero">
+      <p class="eyebrow">The Bristol Brief · Year in review</p>
+      <h1>Year in Bristol <em>2026</em></h1>
+      <p class="hero-dek">A year of hard choices and hometown change. From winter storms and budget battles to the district attorney’s race and a reckoning over surveillance, here are selected stories that shaped Bristol County.</p>
+      <p class="hero-meta">A month-by-month reading list · Through December 20, 2026</p>
+      <div class="hero-rule" aria-hidden="true"><span>20</span><span>26</span></div>
+    </header>
+
+    <div class="year-layout">
+      <nav class="month-nav" aria-label="Jump to a month">
+        <p>Explore the year</p>
+        <ol>{months.map((month, i) => <li><a href={`#${month.slug}`}><span>{String(i + 1).padStart(2, '0')}</span> {month.name}</a></li>)}</ol>
+      </nav>
+      <div class="timeline">
+        <p class="editor-note">This is a curated selection, not a ranking or an exhaustive record. Each item links to the outlet or public agency behind it. Event dates are shown when established; “Reported” denotes a publication date. December’s selection ends on December 20.</p>
+        {months.map((month, i) => (
+          <section id={month.slug} class="month" aria-labelledby={`${month.slug}-title`}>
+            <div class="month-top"><span class="month-number">{String(i + 1).padStart(2, '0')}</span><h2 id={`${month.slug}-title`}>{month.name}</h2></div>
+            <div class="month-stories">{month.stories.map((story) => (
+              <div class="event">
+                <p class="event-date">{story.date}</p>
+                <h3>{story.title}</h3>
+                <p>{story.text}</p>
+                <a class="source" href={story.url} target="_blank" rel="noopener noreferrer">Read the source: {story.source} <span aria-hidden="true">↗</span></a>
+              </div>
+            ))}</div>
+          </section>
+        ))}
+        <div class="year-close"><p class="eyebrow">Keep up with Bristol County</p><h2>The year moves on. The local news doesn’t stop.</h2><NewsletterSignup /></div>
+      </div>
+    </div>
+  </article>
+</Base>
+<style>
+  .year { padding-bottom: 72px; }
+  .year-hero { background: #173854; color: #fff9e9; margin: 24px calc(-1 * var(--gutter)) 0; padding: clamp(28px, 5vw, 68px) var(--gutter) 36px; border-top: 5px solid #d8ad64; overflow: hidden; }
+  .eyebrow { font: 800 11px/1.4 var(--sans); text-transform: uppercase; letter-spacing: .17em; color: #dcb779; margin: 0 0 16px; }
+  .year-hero h1 { font: 800 clamp(52px, 9vw, 116px)/.95 var(--serif-display); letter-spacing: -.045em; max-width: 900px; margin: 0; }
+  .year-hero h1 em { font-style: normal; color: #e6bb78; }
+  .hero-dek { font-size: clamp(20px, 2.5vw, 27px); line-height: 1.4; max-width: 720px; margin: 28px 0 16px; }
+  .hero-meta { font: 600 12px/1.5 var(--sans); letter-spacing: .03em; color: #e7d6b7; }
+  .hero-rule { border-top: 1px solid #b8a88d; display: flex; justify-content: space-between; color: #e6bb78; font: 700 12px var(--sans); letter-spacing: .14em; padding-top: 10px; margin-top: 30px; }
+  .year-layout { display: grid; grid-template-columns: minmax(160px, 200px) minmax(0, 760px); gap: clamp(24px, 5vw, 72px); margin: 48px auto 0; justify-content: center; }
+  .month-nav { align-self: start; position: sticky; top: 18px; font-family: var(--sans); }
+  .month-nav p { text-transform: uppercase; font-size: 11px; letter-spacing: .12em; font-weight: 800; border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
+  .month-nav ol { list-style: none; padding: 0; margin: 0; }
+  .month-nav a { display: block; padding: 5px 0; text-decoration: none; font-size: 13px; color: var(--ink); }
+  .month-nav a:hover { color: var(--accent); text-decoration: underline; }
+  .month-nav a span { color: var(--accent); margin-right: 10px; font-size: 11px; font-weight: 800; }
+  .editor-note { padding: 16px 20px; margin: 0 0 12px; border-left: 3px solid var(--accent); background: var(--paper-2); font-size: 15px; line-height: 1.55; }
+  .month { border-top: 2px solid var(--ink); padding: 28px 0 40px; scroll-margin-top: 20px; }
+  .month-top { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; }
+  .month-number { font: 800 13px var(--sans); color: var(--accent); }
+  .month h2 { font: 700 clamp(30px, 4vw, 44px)/1.1 var(--serif-display); margin: 0; }
+  .month-stories { border-left: 1px solid var(--rule); margin-left: 5px; padding-left: 28px; }
+  .event { position: relative; padding: 12px 0 22px; }
+  .event::before { content: ''; position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); top: 18px; left: -33px; }
+  .event + .event { border-top: 1px solid var(--rule); }
+  .event-date { font: 800 11px/1.4 var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--accent); margin: 0 0 6px; }
+  .event h3 { font: 700 clamp(21px, 2.6vw, 27px)/1.2 var(--serif-display); margin: 0 0 8px; }
+  .event p:not(.event-date) { font-size: 17px; line-height: 1.55; margin: 0 0 9px; }
+  .source { font: 700 12px/1.4 var(--sans); }
+  .year-close { border-top: 4px double var(--ink); padding: 30px 0; }
+  .year-close h2 { font: 700 clamp(26px, 4vw, 38px)/1.1 var(--serif-display); margin: 0 0 20px; }
+  @media (max-width: 720px) { .year-layout { display: block; margin-top: 24px; } .month-nav { position: static; margin-bottom: 28px; } .month-nav ol { display: flex; overflow-x: auto; gap: 14px; scrollbar-width: thin; } .month-nav a { white-space: nowrap; } .year-hero { margin-top: 0; } .month-stories { padding-left: 20px; } .event::before { left: -25px; } }
+</style>

@@ -1,16 +1,19 @@
 ---
 interface Props {
   variant?: 'box' | 'banner';
+  heading?: string;
+  copy?: string;
 }
-const { variant = 'box' } = Astro.props;
+const {
+  variant = 'box',
+  heading = 'Bristol County in your inbox',
+  copy = "The week's top local stories from New Bedford to Attleboro, plus the public meetings coming up in your town, in one free weekly email.",
+} = Astro.props;
 ---
 <section class={`signup signup-${variant}`} aria-labelledby={`signup-${variant}-title`}>
   <p class="kicker">Free newsletter</p>
-  <h2 id={`signup-${variant}-title`}>Bristol County in your inbox</h2>
-  <p class="signup-copy">
-    The week's top local stories from New Bedford to Attleboro, plus the public meetings
-    coming up in your town, in one free weekly email.
-  </p>
+  <h2 id={`signup-${variant}-title`}>{heading}</h2>
+  <p class="signup-copy">{copy}</p>
   <form class="signup-form" method="post" action="/api/subscribe/">
     <label class="visually-hidden" for={`email-${variant}`}>Email address</label>
     <input

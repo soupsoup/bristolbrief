@@ -11,8 +11,9 @@ export const SITE = {
   // MAILERLITE_GROUP_ID on Vercel; see src/lib/newsletter.ts).
   social: {
     discord: 'https://discord.gg/VPTjAAmvWB',
-    // Verified Bristol Brief Facebook Page; Instagram remains unlinked until created.
+    // Verified public Bristol Brief social profiles.
     facebook: 'https://www.facebook.com/BristolBriefMA/',
+    instagram: 'https://www.instagram.com/bristolbrief/',
   },
 };
 

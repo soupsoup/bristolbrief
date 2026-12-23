@@ -41,7 +41,12 @@ const listings = listingsForTown(town).slice(0, 4);
         <WireList items={headlines} showSummary showTowns={false} empty={`No recent headlines for ${name}.`} />
       </section>
       <aside>
-        <NewsletterSignup />
+        <NewsletterSignup
+          heading={town === 'new-bedford' ? 'New Bedford in your inbox' : undefined}
+          copy={town === 'new-bedford'
+            ? 'New Bedford headlines from local newsrooms, plus public meetings coming up, in one free weekly email.'
+            : undefined}
+        />
         <MeetingCalendar town={town} limit={5} />
         {meetings.length > 0 && (
           <>

@@ -5,7 +5,7 @@ import DiscordIcon from './DiscordIcon.astro';
 
 const path = Astro.url.pathname;
 ---
-<header class:list={['site-header', { 'site-header--sticky-cta': path === '/' || path === '/news/' }]}>
+<header class="site-header">
   <div class="topbar">
     <div class="wrap topbar-inner">
       <span class="today" data-today>{todayLine()}</span>
@@ -33,8 +33,9 @@ const path = Astro.url.pathname;
     </a>
     <p class="masthead-tag">{SITE.tagline}</p>
   </div>
+</header>
 
-  <nav class="sections" aria-label="Sections">
+<nav class:list={['sections', { 'sections--sticky': path === '/' || path === '/news/' }]} aria-label="Sections">
     <div class="wrap sections-inner">
       <ul>
         {SECTIONS.map((s) => (
@@ -60,8 +61,7 @@ const path = Astro.url.pathname;
         <a class="btn btn-sm sticky-brief-cta" href="/subscribe/">Get the Brief</a>
       ) : null}
     </div>
-  </nav>
-</header>
+</nav>
 
 <script>
   // The site is static, so refresh the build-time date in the visitor's browser.
@@ -149,7 +149,7 @@ const path = Astro.url.pathname;
     font-size: 14px;
     font-weight: 600;
   }
-  .site-header--sticky-cta .sections {
+  .sections--sticky {
     position: sticky;
     top: 0;
     z-index: 20;
@@ -159,6 +159,11 @@ const path = Astro.url.pathname;
     flex: none;
     white-space: nowrap;
     margin-left: 4px;
+    color: var(--accent-ink) !important;
+  }
+  .sections .sticky-brief-cta:hover,
+  .sections .sticky-brief-cta:focus-visible {
+    color: var(--accent-ink) !important;
   }
   .sections-inner {
     display: flex;

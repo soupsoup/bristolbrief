@@ -5,7 +5,7 @@ import DiscordIcon from './DiscordIcon.astro';
 
 const path = Astro.url.pathname;
 ---
-<header class="site-header">
+<header class:list={['site-header', { 'site-header--sticky-cta': path === '/' || path === '/news/' }]}>
   <div class="topbar">
     <div class="wrap topbar-inner">
       <span class="today" data-today>{todayLine()}</span>
@@ -56,6 +56,9 @@ const path = Astro.url.pathname;
           ))}
         </ul>
       </details>
+      {path === '/' || path === '/news/' ? (
+        <a class="btn btn-sm sticky-brief-cta" href="/subscribe/">Get the Brief</a>
+      ) : null}
     </div>
   </nav>
 </header>
@@ -145,6 +148,17 @@ const path = Astro.url.pathname;
     font-family: var(--sans);
     font-size: 14px;
     font-weight: 600;
+  }
+  .site-header--sticky-cta .sections {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--paper);
+  }
+  .sticky-brief-cta {
+    flex: none;
+    white-space: nowrap;
+    margin-left: 4px;
   }
   .sections-inner {
     display: flex;
